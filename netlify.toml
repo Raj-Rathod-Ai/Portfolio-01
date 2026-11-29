@@ -9,12 +9,7 @@
 [build.environment]
   NODE_VERSION = "20"
 
-# 1. API proxy rule: unconditionally proxy all /api requests to Render backend
-[[redirects]]
-  from = "/api/*"
-  to = "https://portfolio-raj-qda3.onrender.com/api/:splat"
-  status = 200
-  force = true
+# Static portfolio: no backend API proxy.
 
 # 2. Direct routes for static pages and verification assets
 [[redirects]]
