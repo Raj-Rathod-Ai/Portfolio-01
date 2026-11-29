@@ -20,6 +20,10 @@ services:
         value: rathodraj1504@gmail.com
       - key: BREVO_SENDER_EMAIL
         value: rathodraj1504@gmail.com
+      - key: MASTER_PASSWORD
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: https://rathodrajai.netlify.app
       - key: MONGODB_URI
         sync: false
       - key: BREVO_API_KEY
