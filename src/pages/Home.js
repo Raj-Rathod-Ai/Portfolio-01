@@ -824,7 +824,7 @@ export class Home {
         content.innerHTML = `
           <div class="relative w-full max-w-4xl max-h-[85vh] flex flex-col items-center justify-center p-2 z-10" onclick="event.stopPropagation()">
             <div class="relative w-full max-h-[78vh] flex items-center justify-center">
-              <video id="modal-video-element" src="${src}" autoplay controls playsinline webkit-playsinline preload="auto" class="max-w-full max-h-[78vh] w-auto h-auto rounded-2xl shadow-2xl block object-contain mx-auto bg-black"></video>
+              <video id="modal-video-element" src="${src}" autoplay controls playsinline webkit-playsinline preload="metadata" class="max-w-full max-h-[78vh] w-auto h-auto rounded-2xl shadow-2xl block object-contain mx-auto bg-black"></video>
               <div id="modal-video-spinner" class="absolute inset-0 flex items-center justify-center pointer-events-none transition-opacity duration-300">
                 <div class="w-14 h-14 rounded-full bg-black/80 backdrop-blur-md border border-white/20 text-accent flex items-center justify-center shadow-2xl">
                   <i class="fa-solid fa-circle-notch fa-spin text-2xl text-accent"></i>

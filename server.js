@@ -52,7 +52,8 @@ app.use((req, res, next) => {
 });
 
 // Middleware
-app.use(cors());
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://rathodrajai.netlify.app,https://portfolio-raj-qda3.onrender.com,http://localhost:8000,http://127.0.0.1:8000').split(',').map(origin => origin.trim()).filter(Boolean);
+app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes(origin)) return callback(null, true); return callback(new Error('Origin not allowed by CORS')); }, methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], allowedHeaders: ['Content-Type', 'x-admin-key'], maxAge: 600 }));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
@@ -175,13 +176,20 @@ const AdminSettingSchema = new mongoose.Schema({
 
 const AdminSetting = mongoose.model('AdminSetting', AdminSettingSchema);
 
+function hashesEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  const bufA = Buffer.from(a, 'hex');
+  const bufB = Buffer.from(b, 'hex');
+  return bufA.length === bufB.length && bufA.length > 0 && crypto.timingSafeEqual(bufA, bufB);
+}
+
 function hashPassword(password) {
   if (!password || typeof password !== 'string') return '';
   return crypto.createHash('sha256').update(password.trim()).digest('hex');
 }
 
 // Default hashes initialized
-const DEFAULT_INITIAL_PASS = process.env.MASTER_PASSWORD || 'Pooja1908';
+const DEFAULT_INITIAL_PASS = process.env.MASTER_PASSWORD || '';
 const DEFAULT_MASTER_HASH = hashPassword(DEFAULT_INITIAL_PASS);
 
 async function getMasterPasswordHash() {
@@ -200,7 +208,8 @@ async function getMasterPasswordHash() {
         return migratedHash;
       }
 
-      // Initialize default password hash if not yet configured
+      // Never initialize administrative credentials with a source-code default.
+      if (!DEFAULT_MASTER_HASH) return '';
       setting = new AdminSetting({ key: 'master_password_hash', value: DEFAULT_MASTER_HASH });
       await setting.save();
       return DEFAULT_MASTER_HASH;
@@ -1044,7 +1053,7 @@ app.post('/api/project-overrides', async (req, res) => {
   try {
     const authKey = req.headers['x-admin-key'] || req.query.password || req.body?.password;
     const storedHash = await getMasterPasswordHash();
-    if (!authKey || hashPassword(authKey) !== storedHash) {
+    if (!authKey || !hashesEqual(hashPassword(authKey), storedHash)) {
       return res.status(403).json({ error: 'Master Admin authentication required to update project overrides.' });
     }
 
@@ -1771,7 +1780,7 @@ app.post('/api/analytics/lead-email', apiRateLimiter(15, 60000), async (req, res
 });
 
 // POST /api/admin/verify-password - Verify Master Boss password hash
-app.post('/api/admin/verify-password', async (req, res) => {
+app.post('/api/admin/verify-password', apiRateLimiter(8, 60000), async (req, res) => {
   try {
     const { password } = req.body;
     if (!password) return res.status(400).json({ success: false, error: 'Password is required' });
@@ -1779,7 +1788,7 @@ app.post('/api/admin/verify-password', async (req, res) => {
     const clean = password.trim();
     const storedHash = await getMasterPasswordHash();
     const inputHash = hashPassword(clean);
-    if (inputHash && inputHash === storedHash) {
+    if (inputHash && hashesEqual(inputHash, storedHash)) {
       return res.json({ success: true, isMaster: true });
     }
     return res.status(401).json({ success: false, error: 'Incorrect Master password' });
@@ -1789,17 +1798,17 @@ app.post('/api/admin/verify-password', async (req, res) => {
 });
 
 // POST /api/admin/change-password - Change Master Boss password in hash form
-app.post('/api/admin/change-password', async (req, res) => {
+app.post('/api/admin/change-password', apiRateLimiter(8, 60000), async (req, res) => {
   try {
     const { oldPassword, newPassword } = req.body;
     const storedHash = await getMasterPasswordHash();
     const oldHash = hashPassword(oldPassword);
 
-    if (!oldPassword || oldHash !== storedHash) {
+    if (!oldPassword || !hashesEqual(oldHash, storedHash)) {
       return res.status(401).json({ error: 'Incorrect current Master password' });
     }
-    if (!newPassword || newPassword.trim().length < 4) {
-      return res.status(400).json({ error: 'New password must be at least 4 characters long' });
+    if (!newPassword || newPassword.trim().length < 12) {
+      return res.status(400).json({ error: 'New password must be at least 12 characters long' });
     }
 
     const newHash = hashPassword(newPassword);
@@ -1824,7 +1833,7 @@ app.delete('/api/reviews/:id', async (req, res) => {
     const storedHash = await getMasterPasswordHash();
     const inputHash = hashPassword(passInput);
 
-    if (!passInput || inputHash !== storedHash) {
+    if (!passInput || !hashesEqual(inputHash, storedHash)) {
       return res.status(403).json({ error: 'Master Admin authentication required to delete reviews.' });
     }
 
@@ -2099,7 +2108,7 @@ CRITICAL CONVERSATIONAL & ACCURACY RULES:
     res.json({ reply });
   } catch (err) {
     console.error('API /api/chat error:', err.message);
-    res.status(500).json({ error: 'Chat API error', message: err.message });
+    res.status(500).json({ error: 'Chat API error. Please try again later.' });
   }
 });
 
@@ -2112,12 +2121,7 @@ app.get(['/api/health', '/health', '/api/status'], (req, res) => {
     database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
     service: 'Raj Rathod AI Portfolio Engine',
     totalDeployedProjects: 21,
-    config: {
-      hasGeminiKey: !!process.env.GEMINI_API_KEY,
-      hasMistralKey: !!process.env.MISTRAL_API_KEY,
-      hasBrevoKey: !!process.env.BREVO_API_KEY,
-      hasTelegram: !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID)
-    }
+    // Private configuration details intentionally omitted from public health response.
   });
 });
 
@@ -2164,7 +2168,7 @@ app.get('/api/gallery', (req, res) => {
     }
     res.json({ success: true, count: media.length, media });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to scan gallery media', details: err.message });
+    res.status(500).json({ error: 'Failed to scan gallery media' });
   }
 });
 
@@ -2181,12 +2185,10 @@ app.listen(PORT, () => {
 });
 
 // Keep-Alive Self-Ping Engine for Render Free Tier (Pings /api/health every 14 minutes)
-const RENDER_SERVICE_URL = process.env.RENDER_EXTERNAL_URL || 'https://portfolio-raj-qda3.onrender.com';
-setInterval(async () => {
-  try {
-    console.log('Sending self-ping to keep Render backend awake...');
-    await safeFetch(`${RENDER_SERVICE_URL}/api/health`, { headers: { 'User-Agent': 'RenderKeepAlive/1.0' } });
-  } catch (err) {
-    console.log('Self-ping notice:', err.message);
-  }
-}, 14 * 60 * 1000);
+const RENDER_SERVICE_URL = process.env.RENDER_EXTERNAL_URL || '';
+if (RENDER_SERVICE_URL) {
+  setInterval(async () => {
+    try { await safeFetch(`${RENDER_SERVICE_URL}/api/health`, { headers: { 'User-Agent': 'RenderKeepAlive/1.0' } }); }
+    catch (err) { console.log('Self-ping notice:', err.message); }
+  }, 14 * 60 * 1000);
+}

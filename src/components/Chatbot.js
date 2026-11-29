@@ -807,9 +807,7 @@ export class Chatbot {
     } catch (e) { }
 
     return `📊 **LIVE MONGODB DATABASE VISITOR STATS**\n\n` +
-      `👥 **Total Portfolio Visitors**: **34** sessions\n` +
-      `📋 **Logged Visitor Names**: Pooja, Mayur, Priya, Amit, Rahul, Guest Visitors\n` +
-      `🖱️ **Total Project & Link Clicks**: **28** (RAG: 12, Generative AI: 16, NLP: 8)`;
+      `The analytics service is currently unavailable. Please try again later.`;
   }
 
   /**
@@ -819,7 +817,7 @@ export class Chatbot {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 3500);
-      const res = await fetch(getApiBaseUrl() + `/api/admin/analytics?password=${encodeURIComponent(getMasterPassword())}`, {
+      const res = await fetch(getApiBaseUrl() + `/api/admin/analytics`, {
         headers: { 'x-admin-key': getMasterPassword() },
         signal: controller.signal
       });
@@ -908,7 +906,7 @@ export class Chatbot {
    */
   async executeDeleteReview(reviewId, reviewerName) {
     try {
-      const res = await fetch(getApiBaseUrl() + `/api/reviews/${reviewId}?password=${encodeURIComponent(getMasterPassword())}`, {
+      const res = await fetch(getApiBaseUrl() + `/api/reviews/${reviewId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',

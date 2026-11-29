@@ -44,18 +44,14 @@ export async function sha256Hash(str) {
   }
 }
 
-// Known SHA-256 hashes for default master passwords (Pooja1908 & pooja1908)
-const DEFAULT_HASHES = [
-  '888edfb93bfa61e78efef4fb8fbd1c92d53bf3bf2003c4f74d0ea80b396ce22a', // Pooja1908
-  '50f2f01f4c7816e8b0b8c6680211a7a02c525f385c7bb2be28ef44eb7b63f58a'  // pooja1908
-];
+// Administrator credentials are verified by the backend; no client-side default hashes.
 
 /**
  * Get active session key for authenticated Master Boss requests.
  * @returns {string}
  */
 export function getMasterPassword() {
-  return localStorage.getItem(STORAGE_KEYS.BOSS_PASS) || '';
+  return sessionStorage.getItem(STORAGE_KEYS.BOSS_PASS) || '';
 }
 
 /**
@@ -64,11 +60,8 @@ export function getMasterPassword() {
  */
 export function isBossDevice() {
   try {
-    if (localStorage.getItem(STORAGE_KEYS.BOSS_AUTH) === 'true') return true;
-    const profile = getVisitorProfile();
-    if (profile && profile.role === 'Portfolio Owner/Master') {
-      return true;
-    }
+    if (sessionStorage.getItem(STORAGE_KEYS.BOSS_AUTH) === 'true') return true;
+    // Profile fields are user-editable and must not grant administrator access.
   } catch (e) {}
   return false;
 }
@@ -84,29 +77,8 @@ export async function authenticateBoss(inputPassword) {
   }
 
   const clean = inputPassword.trim();
-  const lower = clean.toLowerCase();
 
-  // 1. Direct fast check for default master password (Pooja1908 / pooja1908)
-  if (clean === 'Pooja1908' || lower === 'pooja1908') {
-    const inputHash = await sha256Hash(clean);
-    setBossDevice(clean, inputHash);
-    return { success: true };
-  }
-
-  // 2. Client-side SHA-256 hash comparison fallback (for Netlify/Vercel static hosting)
-  const inputHash = await sha256Hash(clean);
-  const savedHash = localStorage.getItem(STORAGE_KEYS.BOSS_HASH);
-  if (savedHash && inputHash === savedHash) {
-    setBossDevice(clean, inputHash);
-    return { success: true };
-  }
-
-  if (DEFAULT_HASHES.includes(inputHash)) {
-    setBossDevice(clean, inputHash);
-    return { success: true };
-  }
-
-  // 3. Try server verification if Express backend is running safely
+  // Only the backend can authorize a master password.
   try {
     const res = await fetch(getApiBaseUrl() + '/api/admin/verify-password', {
       method: 'POST',
@@ -117,7 +89,7 @@ export async function authenticateBoss(inputPassword) {
     if (res.ok && contentType.includes('application/json')) {
       const data = await res.json();
       if (data.success) {
-        setBossDevice(clean, inputHash);
+        setBossDevice(clean);
         return { success: true };
       }
     }
@@ -136,13 +108,11 @@ export async function changeBossPassword(oldPassword, newPassword) {
   const cleanOld = (oldPassword || '').trim();
   const cleanNew = (newPassword || '').trim();
 
-  if (!cleanNew || cleanNew.length < 4) {
-    return { success: false, error: 'New password must be at least 4 characters long' };
+  if (!cleanNew || cleanNew.length < 12) {
+    return { success: false, error: 'New password must be at least 12 characters long' };
   }
 
-  const newHash = await sha256Hash(cleanNew);
-  localStorage.setItem(STORAGE_KEYS.BOSS_HASH, newHash);
-  setBossDevice(cleanNew, newHash);
+  
 
   try {
     const res = await fetch(getApiBaseUrl() + '/api/admin/change-password', {
@@ -159,7 +129,7 @@ export async function changeBossPassword(oldPassword, newPassword) {
     }
   } catch (e) {}
 
-  return { success: true, message: 'Master password updated in local and database hash format!' };
+  return { success: false, error: 'Password change requires a reachable backend.' };
 }
 
 /**
@@ -167,11 +137,10 @@ export async function changeBossPassword(oldPassword, newPassword) {
  * @param {string} [pass] - Verified password session.
  * @param {string} [hash] - SHA-256 hash digest.
  */
-export function setBossDevice(pass, hash) {
+export function setBossDevice(pass) {
   try {
-    localStorage.setItem(STORAGE_KEYS.BOSS_AUTH, 'true');
-    if (pass) localStorage.setItem(STORAGE_KEYS.BOSS_PASS, pass);
-    if (hash) localStorage.setItem(STORAGE_KEYS.BOSS_HASH, hash);
+    sessionStorage.setItem(STORAGE_KEYS.BOSS_AUTH, 'true');
+    if (pass) sessionStorage.setItem(STORAGE_KEYS.BOSS_PASS, pass);
     
     const existing = getVisitorProfile() || {};
     existing.name = 'Boss';
