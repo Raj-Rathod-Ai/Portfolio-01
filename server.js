@@ -1811,6 +1811,7 @@ app.post('/api/admin/change-password', apiRateLimiter(8, 60000), async (req, res
       return res.status(400).json({ error: 'New password must be at least 12 characters long' });
     }
 
+    if (mongoose.connection.readyState !== 1) return res.status(503).json({ error: 'Database unavailable. Password was not changed.' });
     const newHash = hashPassword(newPassword);
     if (mongoose.connection.readyState === 1) {
       await AdminSetting.findOneAndUpdate(

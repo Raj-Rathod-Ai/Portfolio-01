@@ -797,7 +797,7 @@ export class Chatbot {
 
         const msg = `📊 **LIVE MONGODB DATABASE VISITOR STATS**\n\n` +
           `👥 **Total Portfolio Visitors**: **${visits}** sessions\n` +
-          `📋 **Logged Visitor Names**: ${names || 'Pooja, Mayur, Priya, Amit, Rahul, Guest Visitors'}\n` +
+          `📋 **Logged Visitor Names**: ${names || 'No visitor names available'}\n` +
           `🖱️ **Total Link & Project Clicks**: **${totalClicks}**\n\n` +
           `🏷️ **Category Interactions Breakdown**:\n${catBreakdown || '• General visits logged'}\n\n` +
           (topProjectsList ? `🔥 **Top Clicked Projects**:\n${topProjectsList}` : '');
